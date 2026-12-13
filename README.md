@@ -42,7 +42,6 @@ These section routes replace the previous `carousel--…` IDs. Use the viewport
 toolbar for Phone, Tablet and desktop checks; the carousel keeps the available
 device width when a viewport is selected.
 
-
 ![Carousel with arrows and pagination](https://raw.githubusercontent.com/ElJijuna/carousel/main/assets/readme/carousel-arrows.png)
 
 The component owns every behaviour — measuring, paging, snapping, wrapping, auto-play,
