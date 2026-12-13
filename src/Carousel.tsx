@@ -230,20 +230,36 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
   const slideStore = useSlideStore();
   const hasPeek = resolvedPeek > 0;
 
+  // The last scroll position reported, and the grouping it was measured in.
+  const liveProgressRef = useRef<{ page: number; visible: number; absoluteProgress: number }>(
+    undefined,
+  );
+
   // Keeps `useCarouselSlide` in sync with a page or layout change that did not
   // come with a scroll event of its own — an external `page` jump, or a
   // responsive `visibleSlides` breakpoint change.
   useEffect(() => {
+    // A drag commits the page as it crosses the midpoint, and this effect runs
+    // after that render — so resetting to a whole `page` here would throw away
+    // where the track actually is, and every slide would jump to its resting
+    // state until the next scroll event, which a finger held still never sends.
+    const live = liveProgressRef.current;
+    const tracking = live !== undefined && live.page === page && live.visible === visible;
     slideStore.update({
       page,
       visibleSlides: visible,
-      absoluteProgress: page,
+      absoluteProgress: tracking ? live.absoluteProgress : page,
       hasPeek,
     });
   }, [slideStore, page, visible, hasPeek]);
 
   const handleProgress = useCallback(
     (event: CarouselProgressEvent) => {
+      liveProgressRef.current = {
+        page: event.page,
+        visible,
+        absoluteProgress: event.absoluteProgress,
+      };
       slideStore.update({
         page: event.page,
         visibleSlides: visible,
@@ -426,21 +442,30 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
 
   // ── Screen-reader announcements ─────────────────────────────────────────────
 
-  const announcedRef = useRef(true);
+  // The page last seen, and whether the carousel had been measured by then.
+  // Only a change of *page* is news: the effect below also re-runs for an
+  // inline `statusLabel` on every parent render, and for a pause or a resume,
+  // none of which moved anything.
+  const announcedRef = useRef({ page, measured: false });
   useEffect(() => {
-    // Skip the mount announcement: nothing changed yet, and a carousel that
-    // talks the moment it appears talks over the rest of the screen.
-    if (announcedRef.current) {
-      announcedRef.current = false;
+    const last = announcedRef.current;
+    announcedRef.current = { page, measured: slideWidth > 0 };
+    // Skip mounting, the first layout included: a responsive deck can land on
+    // its real starting page only once measured, and a carousel that talks the
+    // moment it appears talks over the rest of the screen.
+    if (page === last.page || !last.measured) {
       return;
     }
     // Silent while a rotation is actually running — a carousel that speaks
-    // every few seconds makes the screen unusable.
-    if (!statusLabel || pageCount <= 1 || isRequested) {
+    // every few seconds makes the screen unusable. Reduced motion suspends the
+    // rotation outright, so it does not count as running: those are often the
+    // very users who rely on hearing where they are. A drag only pauses the
+    // clock for a moment, so it stays silent.
+    if (!statusLabel || pageCount <= 1 || (isRequested && !reducedMotion)) {
       return;
     }
     AccessibilityInfo.announceForAccessibility(statusLabel(page, pageCount));
-  }, [page, pageCount, statusLabel, isRequested]);
+  }, [page, pageCount, statusLabel, isRequested, reducedMotion, slideWidth]);
 
   // ── Drag tracking ───────────────────────────────────────────────────────────
 

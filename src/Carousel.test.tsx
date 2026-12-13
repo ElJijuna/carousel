@@ -447,6 +447,28 @@ describe('paging', () => {
     expect(screen.getByText('[2]')).toBeTruthy();
   });
 
+  it('starts on defaultPage with a responsive visibleSlides', async () => {
+    // Unmeasured, `base: 3` groups 9 slides into 3 pages; measured at WIDTH
+    // the 1-up breakpoint gives 9, and page 5 has to survive that first pass.
+    const ref = createRef<CarouselHandle>();
+    await render(
+      <Carousel
+        testID="c"
+        ref={ref}
+        visibleSlides={{ base: 3, [WIDTH]: 1 }}
+        defaultPage={5}
+        components={{ Dot: MockDot }}
+      >
+        {slides(9)}
+      </Carousel>,
+    );
+    await layout();
+
+    expect(ref.current?.pageCount).toBe(9);
+    expect(ref.current?.page).toBe(5);
+    expect(screen.getByText('[5]')).toBeTruthy();
+  });
+
   it('reads the page back off a real scroll', async () => {
     const onPageChanged = jest.fn();
     await render(
@@ -1182,8 +1204,84 @@ describe('announcements', () => {
     jest.useRealTimers();
   });
 
+  it('keeps announcing when reduced motion holds an autoPlay deck still', async () => {
+    // Reduced motion suspends the rotation, so nothing is speaking over the
+    // user — and screen-reader users are the ones most likely to have it on.
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const ref = createRef<CarouselHandle>();
+    try {
+      await render(
+        <Carousel testID="c" ref={ref} autoPlay interval={1000} components={{ Arrow: MockArrow }}>
+          {slides(4)}
+        </Carousel>,
+      );
+      await layout();
+      expect(ref.current?.isPlaying).toBe(false);
+      announce.mockClear();
+
+      await fireEvent.press(screen.getByTestId('arrow-next'));
+
+      expect(announce).toHaveBeenCalledWith('Page 2 of 4');
+    } finally {
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    }
+  });
+
   it('says nothing for a single-page deck', async () => {
     await render(<Carousel testID="c">{slides(1)}</Carousel>);
+    await layout();
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('stays silent when an inline statusLabel changes identity but the page does not', async () => {
+    // A fresh element each time, as a parent re-rendering for its own reasons
+    // would build one: a new `statusLabel` function, the same page.
+    const deck = () => (
+      <Carousel testID="c" statusLabel={(index, total) => `Página ${index + 1} de ${total}`}>
+        {slides(4)}
+      </Carousel>
+    );
+    const { rerender } = await render(deck());
+    await layout();
+    announce.mockClear();
+
+    await rerender(deck());
+    await rerender(deck());
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('stays silent when the rotation is paused or resumed', async () => {
+    jest.useFakeTimers();
+    await render(
+      <Carousel
+        testID="c"
+        autoPlay
+        interval={1000}
+        components={{ PlayPauseControl: MockPlayPause }}
+      >
+        {slides(4)}
+      </Carousel>,
+    );
+    await layout();
+    announce.mockClear();
+
+    await fireEvent.press(screen.getByTestId('play-pause'));
+    await fireEvent.press(screen.getByTestId('play-pause'));
+
+    expect(announce).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
+  it('stays silent when the first layout moves the page', async () => {
+    // Unmeasured, page 5 does not exist yet; the first layout is what makes
+    // it the starting page, which is still part of mounting.
+    await render(
+      <Carousel testID="c" visibleSlides={{ base: 3, [WIDTH]: 1 }} defaultPage={5}>
+        {slides(9)}
+      </Carousel>,
+    );
     await layout();
 
     expect(announce).not.toHaveBeenCalled();
