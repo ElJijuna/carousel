@@ -441,12 +441,15 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
       return;
     }
     // Silent while a rotation is actually running — a carousel that speaks
-    // every few seconds makes the screen unusable.
-    if (!statusLabel || pageCount <= 1 || isRequested) {
+    // every few seconds makes the screen unusable. Reduced motion suspends the
+    // rotation outright, so it does not count as running: those are often the
+    // very users who rely on hearing where they are. A drag only pauses the
+    // clock for a moment, so it stays silent.
+    if (!statusLabel || pageCount <= 1 || (isRequested && !reducedMotion)) {
       return;
     }
     AccessibilityInfo.announceForAccessibility(statusLabel(page, pageCount));
-  }, [page, pageCount, statusLabel, isRequested, slideWidth]);
+  }, [page, pageCount, statusLabel, isRequested, reducedMotion, slideWidth]);
 
   // ── Drag tracking ───────────────────────────────────────────────────────────
 

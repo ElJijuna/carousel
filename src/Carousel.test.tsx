@@ -1204,6 +1204,29 @@ describe('announcements', () => {
     jest.useRealTimers();
   });
 
+  it('keeps announcing when reduced motion holds an autoPlay deck still', async () => {
+    // Reduced motion suspends the rotation, so nothing is speaking over the
+    // user — and screen-reader users are the ones most likely to have it on.
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const ref = createRef<CarouselHandle>();
+    try {
+      await render(
+        <Carousel testID="c" ref={ref} autoPlay interval={1000} components={{ Arrow: MockArrow }}>
+          {slides(4)}
+        </Carousel>,
+      );
+      await layout();
+      expect(ref.current?.isPlaying).toBe(false);
+      announce.mockClear();
+
+      await fireEvent.press(screen.getByTestId('arrow-next'));
+
+      expect(announce).toHaveBeenCalledWith('Page 2 of 4');
+    } finally {
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    }
+  });
+
   it('says nothing for a single-page deck', async () => {
     await render(<Carousel testID="c">{slides(1)}</Carousel>);
     await layout();
