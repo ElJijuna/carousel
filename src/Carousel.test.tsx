@@ -1210,6 +1210,59 @@ describe('announcements', () => {
 
     expect(announce).not.toHaveBeenCalled();
   });
+
+  it('stays silent when an inline statusLabel changes identity but the page does not', async () => {
+    // A fresh element each time, as a parent re-rendering for its own reasons
+    // would build one: a new `statusLabel` function, the same page.
+    const deck = () => (
+      <Carousel testID="c" statusLabel={(index, total) => `Página ${index + 1} de ${total}`}>
+        {slides(4)}
+      </Carousel>
+    );
+    const { rerender } = await render(deck());
+    await layout();
+    announce.mockClear();
+
+    await rerender(deck());
+    await rerender(deck());
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('stays silent when the rotation is paused or resumed', async () => {
+    jest.useFakeTimers();
+    await render(
+      <Carousel
+        testID="c"
+        autoPlay
+        interval={1000}
+        components={{ PlayPauseControl: MockPlayPause }}
+      >
+        {slides(4)}
+      </Carousel>,
+    );
+    await layout();
+    announce.mockClear();
+
+    await fireEvent.press(screen.getByTestId('play-pause'));
+    await fireEvent.press(screen.getByTestId('play-pause'));
+
+    expect(announce).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
+  it('stays silent when the first layout moves the page', async () => {
+    // Unmeasured, page 5 does not exist yet; the first layout is what makes
+    // it the starting page, which is still part of mounting.
+    await render(
+      <Carousel testID="c" visibleSlides={{ base: 3, [WIDTH]: 1 }} defaultPage={5}>
+        {slides(9)}
+      </Carousel>,
+    );
+    await layout();
+
+    expect(announce).not.toHaveBeenCalled();
+  });
 });
 
 // ─── useCarousel ──────────────────────────────────────────────────────────────

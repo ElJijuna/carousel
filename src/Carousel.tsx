@@ -426,12 +426,18 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
 
   // ── Screen-reader announcements ─────────────────────────────────────────────
 
-  const announcedRef = useRef(true);
+  // The page last seen, and whether the carousel had been measured by then.
+  // Only a change of *page* is news: the effect below also re-runs for an
+  // inline `statusLabel` on every parent render, and for a pause or a resume,
+  // none of which moved anything.
+  const announcedRef = useRef({ page, measured: false });
   useEffect(() => {
-    // Skip the mount announcement: nothing changed yet, and a carousel that
-    // talks the moment it appears talks over the rest of the screen.
-    if (announcedRef.current) {
-      announcedRef.current = false;
+    const last = announcedRef.current;
+    announcedRef.current = { page, measured: slideWidth > 0 };
+    // Skip mounting, the first layout included: a responsive deck can land on
+    // its real starting page only once measured, and a carousel that talks the
+    // moment it appears talks over the rest of the screen.
+    if (page === last.page || !last.measured) {
       return;
     }
     // Silent while a rotation is actually running — a carousel that speaks
@@ -440,7 +446,7 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
       return;
     }
     AccessibilityInfo.announceForAccessibility(statusLabel(page, pageCount));
-  }, [page, pageCount, statusLabel, isRequested]);
+  }, [page, pageCount, statusLabel, isRequested, slideWidth]);
 
   // ── Drag tracking ───────────────────────────────────────────────────────────
 
