@@ -238,6 +238,10 @@ test.describe('coverflow', () => {
       true,
     );
     expect(samples.some((scale) => scale > resting && scale < 1)).toBe(true);
+    // Half a page of scrolling never brings the card all the way to the front.
+    // A reading of 1 is the page committing at the midpoint and resetting every
+    // slide to its resting state, mid-scroll.
+    expect(samples.every((scale) => scale < 1)).toBe(true);
   });
 });
 

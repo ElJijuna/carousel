@@ -230,20 +230,36 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
   const slideStore = useSlideStore();
   const hasPeek = resolvedPeek > 0;
 
+  // The last scroll position reported, and the grouping it was measured in.
+  const liveProgressRef = useRef<{ page: number; visible: number; absoluteProgress: number }>(
+    undefined,
+  );
+
   // Keeps `useCarouselSlide` in sync with a page or layout change that did not
   // come with a scroll event of its own — an external `page` jump, or a
   // responsive `visibleSlides` breakpoint change.
   useEffect(() => {
+    // A drag commits the page as it crosses the midpoint, and this effect runs
+    // after that render — so resetting to a whole `page` here would throw away
+    // where the track actually is, and every slide would jump to its resting
+    // state until the next scroll event, which a finger held still never sends.
+    const live = liveProgressRef.current;
+    const tracking = live !== undefined && live.page === page && live.visible === visible;
     slideStore.update({
       page,
       visibleSlides: visible,
-      absoluteProgress: page,
+      absoluteProgress: tracking ? live.absoluteProgress : page,
       hasPeek,
     });
   }, [slideStore, page, visible, hasPeek]);
 
   const handleProgress = useCallback(
     (event: CarouselProgressEvent) => {
+      liveProgressRef.current = {
+        page: event.page,
+        visible,
+        absoluteProgress: event.absoluteProgress,
+      };
       slideStore.update({
         page: event.page,
         visibleSlides: visible,
