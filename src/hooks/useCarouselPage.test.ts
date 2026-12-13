@@ -26,6 +26,46 @@ describe('uncontrolled', () => {
     expect(negative.result.current.page).toBe(0);
   });
 
+  it('holds defaultPage until enough pages exist to show it', async () => {
+    // Before the first layout a responsive `visibleSlides` resolves to `base`,
+    // so `pageCount` can start out smaller than it will be once measured.
+    const onPageChanged = jest.fn();
+    const { result, rerender } = await setup({ pageCount: 3, defaultPage: 5, onPageChanged });
+    expect(result.current.page).toBe(2);
+
+    await rerender({ pageCount: 9, defaultPage: 5, onPageChanged });
+
+    expect(result.current.page).toBe(5);
+    expect(onPageChanged).not.toHaveBeenCalled();
+  });
+
+  it('forgets a page that stopped existing instead of jumping back to it later', async () => {
+    const onPageChanged = jest.fn();
+    const { result, rerender } = await setup({ pageCount: 9, onPageChanged });
+    await act(async () => {
+      result.current.commitPage(7, 'pagination');
+    });
+
+    // A rotation regroups 9 pages into 3, then rotating back regroups them again.
+    await rerender({ pageCount: 3, onPageChanged });
+    expect(result.current.page).toBe(2);
+    await rerender({ pageCount: 9, onPageChanged });
+
+    expect(result.current.page).toBe(2);
+    expect(result.current.pageRef.current).toBe(2);
+    expect(onPageChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not return to defaultPage once it has been shown and regrouped away', async () => {
+    const { result, rerender } = await setup({ pageCount: 9, defaultPage: 5 });
+    expect(result.current.page).toBe(5);
+
+    await rerender({ pageCount: 3, defaultPage: 5 });
+    await rerender({ pageCount: 9, defaultPage: 5 });
+
+    expect(result.current.page).toBe(2);
+  });
+
   it('moves and reports on commit', async () => {
     const onPageChanged = jest.fn();
     const { result } = await setup({ pageCount: 5, onPageChanged });

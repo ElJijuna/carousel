@@ -447,6 +447,28 @@ describe('paging', () => {
     expect(screen.getByText('[2]')).toBeTruthy();
   });
 
+  it('starts on defaultPage with a responsive visibleSlides', async () => {
+    // Unmeasured, `base: 3` groups 9 slides into 3 pages; measured at WIDTH
+    // the 1-up breakpoint gives 9, and page 5 has to survive that first pass.
+    const ref = createRef<CarouselHandle>();
+    await render(
+      <Carousel
+        testID="c"
+        ref={ref}
+        visibleSlides={{ base: 3, [WIDTH]: 1 }}
+        defaultPage={5}
+        components={{ Dot: MockDot }}
+      >
+        {slides(9)}
+      </Carousel>,
+    );
+    await layout();
+
+    expect(ref.current?.pageCount).toBe(9);
+    expect(ref.current?.page).toBe(5);
+    expect(screen.getByText('[5]')).toBeTruthy();
+  });
+
   it('reads the page back off a real scroll', async () => {
     const onPageChanged = jest.fn();
     await render(

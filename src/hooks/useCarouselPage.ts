@@ -49,16 +49,33 @@ export function useCarouselPage({
 }: UseCarouselPageOptions): CarouselPageState {
   const isControlled = controlledPage !== undefined;
 
-  // Clamped up front, so an out-of-range `defaultPage` cannot strand the
-  // carousel on a page with nothing behind it.
-  const [internalPage, setInternalPage] = useState(() =>
-    clamp(Math.floor(defaultPage) || 0, 0, Math.max(0, pageCount - 1)),
-  );
+  // Not clamped up front: the first `pageCount` is usually not the real one. A
+  // responsive `visibleSlides` resolves to `base` before the first layout, and
+  // `data` may still be loading, so clamping here would strand `defaultPage`
+  // on whatever the unmeasured carousel happened to allow.
+  const [internalPage, setInternalPage] = useState(() => Math.floor(defaultPage) || 0);
+  // Whether `internalPage` has been in range at least once (or set by a
+  // commit). Until then it is a request still waiting for its pages to exist.
+  const [settled, setSettled] = useState(false);
 
   // Clamping here rather than in an effect means a shrinking `pageCount` — a
   // rotation that drops `visibleSlides` from 3 to 1, say — can never render a
   // page that no longer exists, not even for one frame.
-  const page = clamp(isControlled ? controlledPage : internalPage, 0, Math.max(0, pageCount - 1));
+  const maxPage = Math.max(0, pageCount - 1);
+  const page = clamp(isControlled ? controlledPage : internalPage, 0, maxPage);
+
+  // Adjusted during render, like `useAutoPlay`'s `enabled` sync, so no frame
+  // ever commits the stale value.
+  if (!isControlled) {
+    if (!settled && internalPage <= maxPage) {
+      setSettled(true);
+    } else if (settled && internalPage !== page) {
+      // A page regrouped out of existence is forgotten rather than kept: left
+      // in state, it would reappear without an `onPageChanged` as soon as
+      // `pageCount` grew back.
+      setInternalPage(page);
+    }
+  }
 
   const pageRef = useRef(page);
   const pageCountRef = useRef(pageCount);
@@ -83,6 +100,7 @@ export function useCarouselPage({
     pageRef.current = target;
     if (!isControlledRef.current) {
       setInternalPage(target);
+      setSettled(true);
     }
     onPageChangedRef.current?.(target, {
       page: target,

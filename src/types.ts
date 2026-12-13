@@ -456,8 +456,10 @@ export interface CarouselProps<TItem = unknown> {
    */
   page?: number;
   /**
-   * Page the carousel starts on when uncontrolled. Clamped into range, and
-   * ignored once `page` is passed.
+   * Page the carousel starts on when uncontrolled. Held until enough pages
+   * exist to show it — a responsive `visibleSlides` is only resolved after the
+   * first layout, and `data` may arrive later — and clamped into range while
+   * it waits. Ignored once `page` is passed.
    * @default 0
    */
   defaultPage?: number;
