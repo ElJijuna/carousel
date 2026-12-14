@@ -1,3 +1,13 @@
+## [1.2.2](https://github.com/ElJijuna/carousel/compare/v1.2.1...v1.2.2) (2026-12-14)
+
+### Bug Fixes
+
+* add markdown linting to verification step in release workflow ([5d4e788](https://github.com/ElJijuna/carousel/commit/5d4e7886a99ab02fe6037ded49e5b2ced66bbfca))
+* enhance accessibility announcements for reduced motion users during autoplay ([e680322](https://github.com/ElJijuna/carousel/commit/e680322350ff612a8bcb1df040a86b47a4f9b70f))
+* enhance carousel progress tracking to prevent page jumps during drag events ([652b65b](https://github.com/ElJijuna/carousel/commit/652b65b58006b931c699a67cc5db67920d360093))
+* improve accessibility announcements by preventing unnecessary announcements on status label changes and layout adjustments ([5327e74](https://github.com/ElJijuna/carousel/commit/5327e7461bdee8059b1ee4acfbc58a0ac9d29d7e))
+* update defaultPage behavior to hold until enough pages exist and clamp into range ([512fd14](https://github.com/ElJijuna/carousel/commit/512fd14483ac2b54c6288ca1eae361edd984bd78))
+
 ## [1.2.1](https://github.com/ElJijuna/carousel/compare/v1.2.0...v1.2.1) (2026-10-10)
 
 ### Bug Fixes
