@@ -83,6 +83,11 @@ export interface CarouselScrollBridge {
   /** Drag handlers. */
   onScrollBeginDrag: () => void;
   onScrollEndDrag: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /**
+   * End a drag the carousel drove itself (a mouse drag on web) by moving to a
+   * chosen target, rather than waiting for the scroller to settle on its own.
+   */
+  releaseDragTo: (target: NavigationTarget) => void;
   /** Backstop that anchors the initial page once content exists. */
   onContentSizeChange: () => void;
 }
@@ -328,6 +333,15 @@ export function useCarouselScroll({
     [geometry, rtl, settle, beginSnap],
   );
 
+  const releaseDragTo = useCallback(
+    (target: NavigationTarget) => {
+      draggingRef.current = false;
+      clearTimeout(dragSettleTimerRef.current);
+      applyTarget(target, true, 'drag');
+    },
+    [applyTarget],
+  );
+
   // Re-anchor whenever the layout changes: every offset moves when the
   // container is resized or `visibleSlides` regroups, so the page the user was
   // looking at has to be re-found rather than left at a stale pixel offset.
@@ -409,6 +423,7 @@ export function useCarouselScroll({
     onMomentumScrollEnd,
     onScrollBeginDrag,
     onScrollEndDrag,
+    releaseDragTo,
     onContentSizeChange,
   };
 }

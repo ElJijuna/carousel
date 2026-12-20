@@ -32,6 +32,7 @@ import { useCarouselPage } from './hooks/useCarouselPage';
 import { useCarouselScroll } from './hooks/useCarouselScroll';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { useSlideStore } from './hooks/useSlideStore';
+import { useWebMouseDrag } from './hooks/useWebMouseDrag';
 import type {
   CarouselComponents,
   CarouselContextValue,
@@ -45,6 +46,7 @@ import type {
 import {
   type Geometry,
   goToTarget,
+  type NavigationTarget,
   pageForSlide,
   snapOffsets,
   sourceIndexFor,
@@ -484,6 +486,36 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
     [bridge, onDragEnd],
   );
 
+  const handleMouseDragRelease = useCallback(
+    (target: NavigationTarget) => {
+      bridge.releaseDragTo(target);
+      setIsDragging(false);
+      onDragEnd?.();
+    },
+    [bridge, onDragEnd],
+  );
+
+  // A browser never scrolls a container when a mouse drags inside it, so on
+  // desktop web the track is dragged by hand. Touch is left to the browser.
+  const attachMouseDrag = useWebMouseDrag({
+    enabled: IS_WEB && !isCard,
+    geometry,
+    pageRef,
+    // The physical track only continues past its ends when it is `infinite`;
+    // `loop` alone wraps the buttons, not a swipe.
+    wraps: infinite,
+    rtl,
+    onDragStart: handleScrollBeginDrag,
+    onRelease: handleMouseDragRelease,
+  });
+  const attachTrack = useCallback(
+    (instance: Parameters<typeof attachScroller>[0]) => {
+      attachScroller(instance);
+      attachMouseDrag(instance);
+    },
+    [attachScroller, attachMouseDrag],
+  );
+
   // ── Context ─────────────────────────────────────────────────────────────────
 
   const canGoPrevious = wraps ? pageCount > 1 : page > 0;
@@ -696,7 +728,7 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
     />
   ) : isVirtualized ? (
     <FlatList
-      ref={attachScroller}
+      ref={attachTrack}
       data={renderedData as TItem[]}
       renderItem={renderVirtualizedItem}
       keyExtractor={virtualizedKeyExtractor}
@@ -708,7 +740,7 @@ function CarouselImpl<TItem>(props: CarouselProps<TItem>, ref: Ref<CarouselHandl
       {...scrollerProps}
     />
   ) : (
-    <ScrollView ref={attachScroller} {...scrollerProps}>
+    <ScrollView ref={attachTrack} {...scrollerProps}>
       {withClones(childSlides, geometry).map((node: ReactNode, index: number) => {
         const source = sourceIndexFor(index, geometry, slideCount);
         const clone = isCloneAt(index, geometry, slideCount);

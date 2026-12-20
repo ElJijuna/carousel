@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   expectSelectedPage,
+  mouseDrag,
   openStory,
   pageWidth,
   restingOffset,
@@ -88,4 +89,45 @@ test('a resize re-finds the page instead of keeping a stale pixel offset', async
   // Page 2 is now at a different pixel offset, and that is where we are.
   expect(await restingOffset(page)).toBe(width * 2);
   await expectSelectedPage(page, 2);
+});
+
+test.describe('mouse swipes', () => {
+  // A browser never scrolls an overflow container when a mouse drags inside
+  // it, so these exercise the carousel's own drag handling on desktop web.
+  test('turn the page in the direction of the swipe', async ({ page }) => {
+    await openStory(page, 'basic');
+    const width = await pageWidth(page);
+
+    expect(await mouseDrag(page, -0.4)).toBe(width);
+    await expectSelectedPage(page, 1);
+    expect(await mouseDrag(page, -0.4)).toBe(width * 2);
+    await expectSelectedPage(page, 2);
+    expect(await mouseDrag(page, 0.4)).toBe(width);
+    await expectSelectedPage(page, 1);
+  });
+
+  test('a short, slow drag returns to the page it started on', async ({ page }) => {
+    await openStory(page, 'basic');
+
+    expect(await mouseDrag(page, -0.1, 30)).toBe(0);
+    await expectSelectedPage(page, 0);
+  });
+
+  test('stop at the ends of a finite track', async ({ page }) => {
+    await openStory(page, 'basic');
+
+    expect(await mouseDrag(page, 0.4)).toBe(0);
+    await expectSelectedPage(page, 0);
+  });
+
+  test('wrap round an infinite track in both directions', async ({ page }) => {
+    await openStory(page, 'infinite');
+    const start = await scrollLeft(page);
+
+    // 6 slides at 2 per page: back from page 0 is the last page.
+    await mouseDrag(page, 0.4);
+    await expectSelectedPage(page, 2);
+    expect(await mouseDrag(page, -0.4)).toBe(start);
+    await expectSelectedPage(page, 0);
+  });
 });

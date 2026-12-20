@@ -71,6 +71,24 @@ export async function scrollBy(page: Page, deltaX: number): Promise<number> {
   return restingOffset(page);
 }
 
+/**
+ * Drag the track with a mouse by `fraction` of its width — negative pulls the
+ * content left, towards the next page — and report where it came to rest.
+ */
+export async function mouseDrag(page: Page, fraction: number, steps = 12): Promise<number> {
+  const bounds = await track(page).boundingBox();
+  if (!bounds) {
+    throw new Error('The track has no layout to drag.');
+  }
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + bounds.width * fraction, y, { steps });
+  await page.mouse.up();
+  return restingOffset(page);
+}
+
 /** Whether the dot for `index` is currently marked as the selected page. */
 export const dotSelected = async (page: Page, index: number): Promise<boolean> =>
   (await page.getByTestId(`dot-${index}-selected`).count()) > 0;
